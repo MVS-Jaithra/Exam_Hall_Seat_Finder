@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Room {{ room.room_number }} Sheet | Exam Hall Seat Finder{% endblock %}
+
+{% block content %}
+<section class="sheet-toolbar no-print">
+  <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline btn-sm">&larr; Back to Dashboard</a>
+  <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Print Seating Chart &amp; Attendance</button>
+</section>
+
+<section class="card printable-sheet">
+  <div class="sheet-header">
+    <div>
+      <h1>Room {{ room.room_number }} &mdash; Seating Chart &amp; Attendance</h1>
+      <p class="muted">{{ room.building }} ({{ room.floor }}) &middot; {{ exam.subject_code }}: {{ exam.subject_name }}</p>
+    </div>
+    <div class="sheet-meta">
+      <div><strong>Date:</strong> {{ exam.exam_date }}</div>
+      <div><strong>Slot:</strong> {{ exam.time_slot }}</div>
+      <div><strong>Candidates ({{ exam.subject_code }}):</strong> {{ exam_students|length }}</div>
+    </div>
+  </div>
+
+  {% if exam_students %}
+    <div class="door-notice">
+      <strong>Door Notice Summary:</strong>
+      Roll Range <code>{{ exam_students[0].roll_number }}</code> to <code>{{ exam_students[-1].roll_number }}</code>
+      ({{ exam_students|length }} students in {{ room.room_number }})
+    </div>
+  {% endif %}
+
+  <h2>2D Bench Layout</h2>
+  <div class="invigilator-bar">Invigilator Desk / Front Board</div>
+  <div class="seat-grid" style="grid-template-columns: repeat({{ room.cols }}, minmax(140px, 1fr));">
+    {% for r in range(1, room.rows + 1) %}
+      {% for c in range(1, room.cols + 1) %}
+        <div class="bench-box">
+          <div class="bench-label">Row {{ r }} &middot; Col {{ c }}</div>
+          <div class="bench-seats">
+            {% for pos in range(1, room.seats_per_bench + 1) %}
+              {% set occ = grid.get((r, c, pos)) %}
+              <div class="seat-cell {% if occ %}occupied{% else %}empty{% endif %}">
+                <span class="seat-code">{{ 'A' if pos == 1 else 'B' }}</span>
+                {% if occ %}
+                  <strong>{{ occ.roll_number }}</strong>
+                  <small>{{ occ.department }} &middot; {{ occ.subject_code }}</small>
+                {% else %}
+                  <small>Empty</small>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+
+  <h2>Attendance Sheet ({{ exam.subject_code }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Seat</th>
+          <th>Roll Number</th>
+          <th>Student Name</th>
+          <th>Department</th>
+          <th>Answer Booklet No.</th>
+          <th>Signature</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in exam_students %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td><strong>{{ s.seat_label }}</strong></td>
+            <td>{{ s.roll_number }}</td>
+            <td>{{ s.name }}</td>
+            <td>{{ s.department }}</td>
+            <td class="sign-cell"></td>
+            <td class="sign-cell"></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="muted center-cell">No students seated for this exam in {{ room.room_number }}.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

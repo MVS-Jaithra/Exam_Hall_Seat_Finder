@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Admin Login | Exam Hall Seat Finder{% endblock %}
+
+{% block content %}
+<section class="auth-wrapper">
+  <div class="card auth-card">
+    <h1>Admin Sign In</h1>
+    <p class="muted">Manage exam halls, student registrations, CSV imports, and seat allocations.</p>
+
+    <form method="post" class="stack-form">
+      <div class="field-group">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required autocomplete="username" value="admin">
+      </div>
+      <div class="field-group">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+    </form>
+
+    <p class="helper-note muted">Default local credentials: <code>admin</code> / <code>admin123</code> (override with <code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD</code>).</p>
+  </div>
+</section>
+{% endblock %}

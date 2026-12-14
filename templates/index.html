@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Find Your Exam Seat | UBDTCE Exam Hall Seat Finder{% endblock %}
+
+{% block content %}
+<section class="hero-card">
+  <div class="hero-header">
+    <h1>Find Your Exam Hall, Seat &amp; Shortest Route</h1>
+    <p class="muted">Enter your USN (<code>4UB24CS001</code> &ndash; <code>4UB24CS130</code>) to view your assigned hall, bench seat, 2D room grid, and Dijkstra walking directions from the Main Entrance.</p>
+  </div>
+
+  <form id="lookup-form" class="lookup-form lookup-form-extended">
+    <div class="field-group">
+      <label for="roll-input">USN / Roll Number</label>
+      <input
+        id="roll-input"
+        name="roll_number"
+        type="text"
+        placeholder="e.g. 4UB24CS065"
+        autocomplete="off"
+        required
+      >
+    </div>
+
+    <div class="field-group">
+      <label for="exam-filter">Exam Session (Optional)</label>
+      <select id="exam-filter" name="exam_id">
+        <option value="">All Upcoming Exams</option>
+        {% for exam in exams %}
+          <option value="{{ exam.id }}">
+            {{ exam.subject_code }} — {{ exam.subject_name }} ({{ exam.exam_date }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field-group">
+      <label for="start-node">Start Point</label>
+      <select id="start-node" name="start_node">
+        {% for key, label in start_points.items() %}
+          <option value="{{ key }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field-group">
+      <label for="closure-select">Corridor Closure (Re-routing)</label>
+      <select id="closure-select" name="closure">
+        {% for key, label in closure_options.items() %}
+          <option value="{{ key }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field-actions">
+      <button type="submit" class="btn btn-primary">Find Seat &amp; Route</button>
+    </div>
+  </form>
+
+  <div class="lookup-options-row">
+    <label class="checkbox-inline">
+      <input type="checkbox" id="show-graph-toggle">
+      <span>Show Dijkstra graph (nodes &amp; edges)</span>
+    </label>
+    {% if sample_rolls %}
+      <div class="sample-pills">
+        <span class="muted">Try sample USNs:</span>
+        {% for roll in sample_rolls %}
+          <button type="button" class="pill-btn" data-roll="{{ roll }}">{{ roll }}</button>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<div id="lookup-status" class="lookup-status hidden"></div>
+<section id="lookup-results" class="results-stack"></section>
+{% endblock %}
