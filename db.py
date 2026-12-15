@@ -8,8 +8,44 @@ import sqlite3
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "exam_seats.db"
 
-# Names transcribed from uploaded UBDTCE 5th Sem CSE student sheets (038-130).
+# Names transcribed from uploaded UBDTCE 5th Sem CSE student sheets (001-130).
 TRANSCRIBED_NAMES: dict[int, str] = {
+    1: "ABHISHEK CHANDRAPPA GOTAGODI",
+    2: "ADITYA K B (SNQ)",
+    3: "AISHWARYA D",
+    4: "AISHWARYA H B",
+    5: "AISHWARYA H M",
+    6: "AJEET YALLAPPA HOSAMANI",
+    7: "AKASH M M",
+    8: "AKASHA L G",
+    9: "AKSHATA PARAMESHAPPA TALAVAR",
+    10: "AMBIKA",
+    11: "AMRUTA T M",
+    12: "AMRUTHA H",
+    13: "ANANYA S",
+    14: "ANKITA RAJENDRA BAGALI",
+    15: "ASHWINI N",
+    16: "BHARATHESH R (SNQ)",
+    17: "BHAVANA L BANNIHATTI",
+    18: "C J ANANYA",
+    19: "C SANJANA",
+    20: "CHAITHRA C N",
+    21: "CHAITRA C R",
+    22: "CHAITRA D C",
+    23: "CHAITRA NAGARAJ CHAKRASALI",
+    24: "CHANDANA S H",
+    25: "DARSHAN H M",
+    26: "DARSHAN H P",
+    27: "DEEPRAJ V",
+    29: "DHANESHWARI HIREMATH",
+    30: "EVAN",
+    31: "FAYAZ D",
+    32: "G SANGEETHA",
+    33: "GOUSIYA BANU",
+    34: "INDU Y",
+    35: "JANARDHAN S",
+    36: "JAVALI VEERENDRA",
+    37: "JYOTI",
     38: "K M SHARATHKUMAR",
     39: "KAVITA",
     40: "KEERTHANA N",
@@ -99,45 +135,9 @@ TRANSCRIBED_NAMES: dict[int, str] = {
     130: "SOUNDARYA K S",
 }
 
-# Placeholder names for USNs not present in the 3 uploaded sheet pages (001-037 & skipped IDs).
+# Placeholder names for USNs skipped on the uploaded sheets (028, 070, 075, 078, 107, 127, 129).
 SUPPLEMENTAL_NAMES: dict[int, str] = {
-    1: "AARAV PATIL",
-    2: "ABHISHEK GOWDA",
-    3: "ADITI KULKARNI",
-    4: "AISHWARYA RAO",
-    5: "AKASH SHETTY",
-    6: "AKSHATA HEGDE",
-    7: "AMOGH DESAI",
-    8: "ANANYA JOSHI",
-    9: "ANIRUDH NAIK",
-    10: "ANKITA BHAT",
-    11: "ANUSHKA KAMATH",
-    12: "ARJUN REDDY",
-    13: "ARPITA PATIL",
-    14: "ASHWIN KUMAR",
-    15: "BHAGYA SHREE",
-    16: "BHARATH RAJ",
-    17: "CHAITANYA N",
-    18: "CHANDANA K",
-    19: "CHETHAN G",
-    20: "DARSHAN M",
-    21: "DEEPAK S",
-    22: "DEEPIKA V",
-    23: "DEVIKA H",
-    24: "DHANUSH R",
-    25: "DIVYA B",
-    26: "GAGAN P",
-    27: "GANESH K",
     28: "GOWTHAMI T",
-    29: "HARISH N",
-    30: "HARSHAVARDHAN S",
-    31: "HEMANTH KUMAR",
-    32: "HRITHIK M",
-    33: "INCHARA P",
-    34: "ISHIKA R",
-    35: "JAGADEESH B",
-    36: "JANHAVI D",
-    37: "JEEVAN K",
     70: "NIKHIL GOWDA",
     75: "PAVAN KUMAR S",
     78: "POORVIKA R",
@@ -218,9 +218,63 @@ def init_db(db_path: Path | None = None, seed_demo: bool = True) -> None:
         )
         if seed_demo:
             _seed_if_empty(conn)
+            _sync_transcribed_names(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+_OLD_SECTION_A_PLACEHOLDERS = {
+    1: "AARAV PATIL",
+    2: "ABHISHEK GOWDA",
+    3: "ADITI KULKARNI",
+    4: "AISHWARYA RAO",
+    5: "AKASH SHETTY",
+    6: "AKSHATA HEGDE",
+    7: "AMOGH DESAI",
+    8: "ANANYA JOSHI",
+    9: "ANIRUDH NAIK",
+    10: "ANKITA BHAT",
+    11: "ANUSHKA KAMATH",
+    12: "ARJUN REDDY",
+    13: "ARPITA PATIL",
+    14: "ASHWIN KUMAR",
+    15: "BHAGYA SHREE",
+    16: "BHARATH RAJ",
+    17: "CHAITANYA N",
+    18: "CHANDANA K",
+    19: "CHETHAN G",
+    20: "DARSHAN M",
+    21: "DEEPAK S",
+    22: "DEEPIKA V",
+    23: "DEVIKA H",
+    24: "DHANUSH R",
+    25: "DIVYA B",
+    26: "GAGAN P",
+    27: "GANESH K",
+    29: "HARISH N",
+    30: "HARSHAVARDHAN S",
+    31: "HEMANTH KUMAR",
+    32: "HRITHIK M",
+    33: "INCHARA P",
+    34: "ISHIKA R",
+    35: "JAGADEESH B",
+    36: "JANHAVI D",
+    37: "JEEVAN K",
+}
+
+
+def _sync_transcribed_names(conn: sqlite3.Connection) -> None:
+    """Replace initial placeholder names with the real Section A names without overwriting admin edits."""
+    updates = [
+        (TRANSCRIBED_NAMES[num], f"4UB24CS{num:03d}", placeholder)
+        for num, placeholder in _OLD_SECTION_A_PLACEHOLDERS.items()
+        if num in TRANSCRIBED_NAMES
+    ]
+    conn.executemany(
+        "UPDATE students SET name = ? WHERE roll_number = ? AND name = ?",
+        updates,
+    )
 
 
 def _seed_if_empty(conn: sqlite3.Connection) -> None:
