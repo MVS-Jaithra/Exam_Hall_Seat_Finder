@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="UBDTCE Exam Hall Seat Finder — Look up your exam hall, bench seat, 2D classroom layout, and shortest walking route from the Main Entrance.">
+  <meta name="description"
+    content="UBDTCE Exam Hall Seat Finder — Look up your exam hall, bench seat, 2D classroom layout, and shortest walking route from the Main Entrance.">
   <title>{% block title %}Exam Hall Seat Finder{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
+
 <body>
   <header class="topbar no-print">
     <div class="container topbar-inner">
@@ -17,12 +20,12 @@
       <nav class="nav-links">
         <a href="{{ url_for('index') }}" class="nav-link">Student Lookup</a>
         {% if session.get('is_admin') %}
-          <a href="{{ url_for('admin_dashboard') }}" class="nav-link">Admin Dashboard</a>
-          <form action="{{ url_for('admin_logout') }}" method="post" class="inline-form">
-            <button type="submit" class="btn btn-ghost btn-sm">Sign Out</button>
-          </form>
+        <a href="{{ url_for('admin_dashboard') }}" class="nav-link">Admin Dashboard</a>
+        <form action="{{ url_for('admin_logout') }}" method="post" class="inline-form">
+          <button type="submit" class="btn btn-ghost btn-sm">Sign Out</button>
+        </form>
         {% else %}
-          <a href="{{ url_for('admin_login') }}" class="btn btn-outline btn-sm">Admin Login</a>
+        <a href="{{ url_for('admin_login') }}" class="btn btn-outline btn-sm">Admin Login</a>
         {% endif %}
       </nav>
     </div>
@@ -30,13 +33,13 @@
 
   <main class="container page-content">
     {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <div class="flash-stack no-print">
-          {% for category, message in messages %}
-            <div class="alert alert-{{ category }}">{{ message }}</div>
-          {% endfor %}
-        </div>
-      {% endif %}
+    {% if messages %}
+    <div class="flash-stack no-print">
+      {% for category, message in messages %}
+      <div class="alert alert-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% endwith %}
 
     {% block content %}{% endblock %}
@@ -44,4 +47,5 @@
 
   <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
+
 </html>

@@ -147,6 +147,20 @@ SUPPLEMENTAL_NAMES: dict[int, str] = {
 }
 
 
+# 5th Sem CSE exam timetable: (subject code, subject name, date, time slot).
+DEFAULT_EXAMS: list[tuple[str, str, str, str]] = [
+    ("BCS501", "Software Engineering & Project Management", "2026-12-21", "09:30 AM - 10:30 AM"),
+    ("BCS502", "Computer Networks", "2026-12-21", "02:30 PM - 03:30 PM"),
+    ("BCS503", "Theory of Computation", "2026-12-22", "09:30 AM - 10:30 AM"),
+    ("BCS515B", "Artificial Intelligence", "2026-12-22", "02:30 PM - 03:30 PM"),
+    ("BRMK557", "Research Methodology & IPR", "2026-12-23", "09:30 AM - 10:30 AM"),
+    ("BCS508", "Environmental Studies & E-Waste Management", "2026-12-23", "02:30 PM - 03:30 PM"),
+]
+
+# Subjects added after the first release; added to existing databases on startup.
+ADDED_EXAM_CODES = {"BCS515B", "BRMK557", "BCS508"}
+
+
 def get_db_path() -> Path:
     """Return the configured SQLite database path."""
     env_path = os.environ.get("EXAM_HALL_DB_PATH")
@@ -219,6 +233,7 @@ def init_db(db_path: Path | None = None, seed_demo: bool = True) -> None:
         if seed_demo:
             _seed_if_empty(conn)
             _sync_transcribed_names(conn)
+            _sync_added_exams(conn)
         conn.commit()
     finally:
         conn.close()
@@ -277,6 +292,40 @@ def _sync_transcribed_names(conn: sqlite3.Connection) -> None:
     )
 
 
+def _sync_added_exams(conn: sqlite3.Connection) -> None:
+    """Add newly introduced subjects to an existing database, register all
+    5th Sem CSE students for them, and allocate hall and seat numbers."""
+    from allocator import AllocationError, allocate_exam_seats
+
+    existing = {
+        row["subject_code"].upper()
+        for row in conn.execute("SELECT subject_code FROM exams").fetchall()
+    }
+    student_ids = [
+        row["id"]
+        for row in conn.execute(
+            "SELECT id FROM students WHERE department = 'CSE' AND semester = 5 ORDER BY roll_number"
+        ).fetchall()
+    ]
+    for code, name, exam_date, time_slot in DEFAULT_EXAMS:
+        if code not in ADDED_EXAM_CODES or code in existing:
+            continue
+        cur = conn.execute(
+            "INSERT INTO exams (subject_code, subject_name, exam_date, time_slot) VALUES (?, ?, ?, ?)",
+            (code, name, exam_date, time_slot),
+        )
+        exam_id = cur.lastrowid
+        conn.executemany(
+            "INSERT OR IGNORE INTO registrations (exam_id, student_id) VALUES (?, ?)",
+            [(exam_id, sid) for sid in student_ids],
+        )
+        if student_ids:
+            try:
+                allocate_exam_seats(conn, exam_id)
+            except AllocationError:
+                pass  # Admin can re-run allocation from the dashboard.
+
+
 def _seed_if_empty(conn: sqlite3.Connection) -> None:
     """Populate the 5-hall floor plan, 130 USNs (4UB24CS001-130), and exams."""
     room_count = conn.execute("SELECT COUNT(*) FROM rooms").fetchone()[0]
@@ -286,11 +335,11 @@ def _seed_if_empty(conn: sqlite3.Connection) -> None:
     # Matches the 2-floor building plan: G01, G02 (Ground) and F01, F02, F03 (First).
     # Each hall has 2 columns x 7 rows of 2-seater benches = 28 seats (140 seats total).
     rooms = [
-        ("UBDTCE Main Block", "Ground Floor", "G01", 7, 2, 2),
-        ("UBDTCE Main Block", "Ground Floor", "G02", 7, 2, 2),
-        ("UBDTCE Main Block", "First Floor", "F01", 7, 2, 2),
-        ("UBDTCE Main Block", "First Floor", "F02", 7, 2, 2),
-        ("UBDTCE Main Block", "First Floor", "F03", 7, 2, 2),
+        ("UBDT CSE Block", "Ground Floor", "G01", 7, 2, 2),
+        ("UBDT CSE Block", "Ground Floor", "G02", 7, 2, 2),
+        ("UBDT CSE Block", "First Floor", "F01", 7, 2, 2),
+        ("UBDT CSE Block", "First Floor", "F02", 7, 2, 2),
+        ("UBDT CSE Block", "First Floor", "F03", 7, 2, 2),
     ]
     conn.executemany(
         """
@@ -300,17 +349,12 @@ def _seed_if_empty(conn: sqlite3.Connection) -> None:
         rooms,
     )
 
-    exams = [
-        ("BCS501", "Software Engineering & Project Management", "2026-12-20", "09:30 AM - 12:30 PM"),
-        ("BCS502", "Computer Networks", "2026-12-22", "09:30 AM - 12:30 PM"),
-        ("BCS503", "Theory of Computation", "2026-12-24", "09:30 AM - 12:30 PM"),
-    ]
     conn.executemany(
         """
         INSERT INTO exams (subject_code, subject_name, exam_date, time_slot)
         VALUES (?, ?, ?, ?)
         """,
-        exams,
+        DEFAULT_EXAMS,
     )
 
     students = []

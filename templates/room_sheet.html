@@ -1,89 +1,98 @@
 {% extends "base.html" %}
-{% block title %}Room {{ room.room_number }} Sheet | Exam Hall Seat Finder{% endblock %}
+{% import "_macros.html" as ui %}
+{% block title %}Hall {{ room.room_number }} sheet | Exam Hall Seat Finder{% endblock %}
 
 {% block content %}
-<section class="sheet-toolbar no-print">
-  <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline btn-sm">&larr; Back to Dashboard</a>
-  <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Print Seating Chart &amp; Attendance</button>
-</section>
+<div class="sheet-toolbar no-print">
+  <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-sm">{{ ui.icon('layout-dashboard') }} Back to
+    dashboard</a>
+  <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">{{ ui.icon('printer') }} Print
+    sheet</button>
+</div>
 
-<section class="card printable-sheet">
-  <div class="sheet-header">
+<article class="panel sheet">
+  <header class="sheet-top">
     <div>
-      <h1>Room {{ room.room_number }} &mdash; Seating Chart &amp; Attendance</h1>
-      <p class="muted">{{ room.building }} ({{ room.floor }}) &middot; {{ exam.subject_code }}: {{ exam.subject_name }}</p>
+      <h1>Hall {{ room.room_number }}: seating chart and attendance</h1>
+      <p>UBDTCE Examination Section &middot; {{ room.floor }}, {{ room.building }}</p>
     </div>
-    <div class="sheet-meta">
-      <div><strong>Date:</strong> {{ exam.exam_date }}</div>
-      <div><strong>Slot:</strong> {{ exam.time_slot }}</div>
-      <div><strong>Candidates ({{ exam.subject_code }}):</strong> {{ exam_students|length }}</div>
-    </div>
+    <span class="hall-badge">{{ room.room_number }}</span>
+  </header>
+
+  <div class="sheet-facts">
+    <div class="sheet-fact"><span>Subject</span><strong>{{ exam.subject_code }}</strong><span>{{ exam.subject_name
+        }}</span></div>
+    <div class="sheet-fact"><span>Date</span><strong>{{ exam.exam_date }}</strong></div>
+    <div class="sheet-fact"><span>Time</span><strong>{{ exam.time_slot }}</strong></div>
+    <div class="sheet-fact"><span>Candidates</span><strong>{{ exam_students|length }}</strong></div>
   </div>
 
   {% if exam_students %}
-    <div class="door-notice">
-      <strong>Door Notice Summary:</strong>
-      Roll Range <code>{{ exam_students[0].roll_number }}</code> to <code>{{ exam_students[-1].roll_number }}</code>
-      ({{ exam_students|length }} students in {{ room.room_number }})
-    </div>
+  <div class="door-notice">
+    {{ ui.icon('door-open') }}
+    <span><strong>For the door:</strong> USNs {{ exam_students[0].roll_number }} to {{ exam_students[-1].roll_number }}
+      sit in {{ room.room_number }} ({{ exam_students|length }} students).</span>
+  </div>
   {% endif %}
 
-  <h2>2D Bench Layout</h2>
-  <div class="invigilator-bar">Invigilator Desk / Front Board</div>
-  <div class="seat-grid" style="grid-template-columns: repeat({{ room.cols }}, minmax(140px, 1fr));">
-    {% for r in range(1, room.rows + 1) %}
+  <h2>Bench layout</h2>
+  <div class="hall-stage">
+    <div class="hall-board">{{ ui.icon('school') }} Front of the hall &middot; invigilator desk &amp; board</div>
+    <div class="hall-grid" data-cols="{{ room.cols }}">
+      <div class="hall-row-label"></div>
+      {% for c in range(1, room.cols + 1) %}<div class="hall-col-label">Column {{ c }}</div>{% endfor %}
+      {% for r in range(1, room.rows + 1) %}
+      <div class="hall-row-label">R{{ r }}</div>
       {% for c in range(1, room.cols + 1) %}
-        <div class="bench-box">
-          <div class="bench-label">Row {{ r }} &middot; Col {{ c }}</div>
-          <div class="bench-seats">
-            {% for pos in range(1, room.seats_per_bench + 1) %}
-              {% set occ = grid.get((r, c, pos)) %}
-              <div class="seat-cell {% if occ %}occupied{% else %}empty{% endif %}">
-                <span class="seat-code">{{ 'A' if pos == 1 else 'B' }}</span>
-                {% if occ %}
-                  <strong>{{ occ.roll_number }}</strong>
-                  <small>{{ occ.department }} &middot; {{ occ.subject_code }}</small>
-                {% else %}
-                  <small>Empty</small>
-                {% endif %}
-              </div>
-            {% endfor %}
-          </div>
-        </div>
+      <div class="bench">
+        {% for pos in range(1, room.seats_per_bench + 1) %}
+        {% set occ = grid.get((r, c, pos)) %}
+        {% if occ %}
+        <span class="seat is-occupied" title="{{ occ.seat_label }} · {{ occ.roll_number }}"><span class="seat-letter">{{
+            'A' if pos == 1 else 'B' }}</span><span class="seat-usn">{{ occ.roll_number[-5:] }}</span></span>
+        {% else %}
+        <span class="seat is-available"><span class="seat-letter">{{ 'A' if pos == 1 else 'B' }}</span><span
+            class="seat-usn">Free</span></span>
+        {% endif %}
+        {% endfor %}
+      </div>
       {% endfor %}
-    {% endfor %}
+      {% endfor %}
+    </div>
   </div>
 
-  <h2>Attendance Sheet ({{ exam.subject_code }})</h2>
+  <h2>Attendance Sheet</h2>
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
           <th>#</th>
           <th>Seat</th>
-          <th>Roll Number</th>
-          <th>Student Name</th>
+          <th>USN</th>
+          <th>Name</th>
           <th>Department</th>
-          <th>Answer Booklet No.</th>
+          <th>Answer booklet no.</th>
           <th>Signature</th>
         </tr>
       </thead>
       <tbody>
         {% for s in exam_students %}
-          <tr>
-            <td>{{ loop.index }}</td>
-            <td><strong>{{ s.seat_label }}</strong></td>
-            <td>{{ s.roll_number }}</td>
-            <td>{{ s.name }}</td>
-            <td>{{ s.department }}</td>
-            <td class="sign-cell"></td>
-            <td class="sign-cell"></td>
-          </tr>
+        <tr>
+          <td class="cell-num">{{ loop.index }}</td>
+          <td class="cell-strong cell-num">{{ s.seat_label }}</td>
+          <td class="cell-num">{{ s.roll_number }}</td>
+          <td>{{ s.name }}</td>
+          <td>{{ s.department }}</td>
+          <td class="sign-cell"></td>
+          <td class="sign-cell"></td>
+        </tr>
         {% else %}
-          <tr><td colspan="7" class="muted center-cell">No students seated for this exam in {{ room.room_number }}.</td></tr>
+        <tr class="empty-row">
+          <td colspan="7">No students are seated for this exam in {{ room.room_number }}.</td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-</section>
+</article>
 {% endblock %}

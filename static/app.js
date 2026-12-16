@@ -19,8 +19,12 @@
     tabButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         const targetId = btn.getAttribute("data-tab");
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        document
+          .querySelectorAll(".tab-btn")
+          .forEach((b) => b.classList.remove("active"));
+        document
+          .querySelectorAll(".tab-panel")
+          .forEach((p) => p.classList.remove("active"));
         btn.classList.add("active");
         const panel = document.getElementById(targetId);
         if (panel) panel.classList.add("active");
@@ -28,45 +32,71 @@
     });
   }
 
-  function renderMiniBenches(xStart, yStart) {
-    let benches = "";
-    for (let r = 0; r < 7; r += 1) {
-      const y = yStart + r * 12.5;
-      benches += `<rect x="${xStart}" y="${y}" width="32" height="7" rx="2" class="svg-bench" />`;
-      benches += `<rect x="${xStart + 72}" y="${y}" width="32" height="7" rx="2" class="svg-bench" />`;
-    }
-    return benches;
-  }
+  // Hall outlines on the floor plan images (pixels, 734 x 994), used to highlight the target hall.
+  const HALL_BOXES = {
+    G01: [10, 10, 292, 292],
+    G02: [437, 10, 287, 292],
+    F01: [10, 10, 290, 292],
+    F02: [440, 10, 284, 292],
+    F03: [97, 670, 543, 292],
+  };
 
   function renderFloorSvg(floorNum, route, showGraph) {
     const isGround = floorNum === 0;
     const title = isGround ? "GROUND FLOOR" : "FIRST FLOOR";
-    const pathNodes = (route.path_nodes || []).filter((n) => n.floor === floorNum);
-    const activeRooms = route.room_number;
+    const planImage = isGround
+      ? "/static/img/ground_floor.jpg"
+      : "/static/img/first_floor.jpg";
+    const pathNodes = (route.path_nodes || []).filter(
+      (n) => n.floor === floorNum,
+    );
+    const activeRoom = route.room_number;
 
-    // Build SVG polyline for this floor's route segment
+    // Highlight the student's exam hall if it is on this floor
+    let hallSvg = "";
+    const box = HALL_BOXES[activeRoom];
+    if (box && (activeRoom.startsWith("G") ? 0 : 1) === floorNum) {
+      hallSvg = `<rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" rx="6" class="plan-hall-target" style="fill: rgba(37, 99, 235, 0.14); stroke: #1d4ed8; stroke-width: 6;" />`;
+    }
+
+    // Route segment on this floor
     let routeSvg = "";
     if (pathNodes.length >= 2) {
       const pts = pathNodes.map((n) => `${n.x},${n.y}`).join(" ");
-      routeSvg += `<polyline points="${pts}" class="route-line-glow" />`;
-      routeSvg += `<polyline points="${pts}" class="route-line" />`;
+      routeSvg += `<polyline points="${pts}" class="route-line-glow" style="fill: none; stroke: rgba(249, 115, 22, 0.35); stroke-width: 18; stroke-linecap: round; stroke-linejoin: round;" />`;
+      routeSvg += `<polyline points="${pts}" class="route-line" style="fill: none; stroke: #f97316; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16 10;" />`;
     }
 
     // Start marker on the floor containing the first path node
-    if ((route.path_nodes || []).length > 0 && route.path_nodes[0].floor === floorNum) {
+    if (
+      (route.path_nodes || []).length > 0 &&
+      route.path_nodes[0].floor === floorNum
+    ) {
       const startPt = route.path_nodes[0];
       routeSvg += `
-        <circle cx="${startPt.x}" cy="${startPt.y}" r="6.5" class="marker-start" />
-        <text x="${startPt.x}" y="${startPt.y - 10}" text-anchor="middle" class="marker-label">START</text>
+        <circle cx="${startPt.x}" cy="${startPt.y}" r="12" class="marker-start" style="fill: #0f172a; stroke: #ffffff; stroke-width: 4;" />
+        <rect x="${startPt.x - 34}" y="${startPt.y - 44}" width="68" height="24" rx="6" class="marker-label-bg" style="fill: #0f172a;" />
+        <text x="${startPt.x}" y="${startPt.y - 27}" text-anchor="middle" class="marker-label" style="fill: #ffffff; font-size: 15px; font-weight: 800;">START</text>
       `;
+    }
+
+    // Staircase marker where the route changes floor
+    const crossesFloors = (route.path_nodes || []).some((n) => n.floor === 1);
+    if (crossesFloors && pathNodes.length) {
+      const stair = pathNodes.find(
+        (n) => n.node_id === "GF_STAIR_BASE" || n.node_id === "FF_STAIR_TOP",
+      );
+      if (stair) {
+        routeSvg += `<circle cx="${stair.x}" cy="${stair.y}" r="10" class="marker-stair" style="fill: #f97316; stroke: #ffffff; stroke-width: 4;" />`;
+      }
     }
 
     // Destination seat marker
     if (route.seat_point && route.seat_point.floor === floorNum) {
       const sp = route.seat_point;
       routeSvg += `
-        <circle cx="${sp.x}" cy="${sp.y}" r="7.5" class="marker-seat-ring" />
-        <circle cx="${sp.x}" cy="${sp.y}" r="4.5" class="marker-seat" />
+        <circle cx="${sp.x}" cy="${sp.y}" r="17" class="marker-seat-ring" style="fill: rgba(16, 185, 129, 0.28); stroke: #10b981; stroke-width: 3;" />
+        <circle cx="${sp.x}" cy="${sp.y}" r="9" class="marker-seat" style="fill: #059669; stroke: #ffffff; stroke-width: 3;" />
       `;
     }
 
@@ -80,71 +110,17 @@
       });
       (route.graph_nodes || []).forEach((node) => {
         if (node.floor === floorNum) {
-          graphSvg += `<circle cx="${node.x}" cy="${node.y}" r="3.2" class="graph-node" />`;
+          graphSvg += `<circle cx="${node.x}" cy="${node.y}" r="6" class="graph-node" />`;
         }
       });
     }
 
-    const courtyardSvg = isGround
-      ? `
-        <rect x="64" y="156" width="272" height="176" rx="8" class="svg-courtyard" />
-        <circle cx="96" cy="186" r="11" class="svg-tree" />
-        <circle cx="304" cy="186" r="11" class="svg-tree" />
-        <circle cx="96" cy="244" r="11" class="svg-tree" />
-        <circle cx="304" cy="244" r="11" class="svg-tree" />
-        <circle cx="96" cy="302" r="11" class="svg-tree" />
-        <circle cx="304" cy="302" r="11" class="svg-tree" />
-        <text x="200" y="242" text-anchor="middle" class="courtyard-title">Central</text>
-        <text x="200" y="260" text-anchor="middle" class="courtyard-title">Courtyard</text>
-        <rect x="148" y="388" width="104" height="22" rx="6" class="entrance-pill" />
-        <text x="200" y="403" text-anchor="middle" class="entrance-text">Main Entrance</text>
-      `
-      : `
-        <rect x="64" y="156" width="272" height="114" rx="8" class="svg-courtyard" />
-        <circle cx="96" cy="182" r="10" class="svg-tree" />
-        <circle cx="304" cy="182" r="10" class="svg-tree" />
-        <circle cx="96" cy="242" r="10" class="svg-tree" />
-        <circle cx="304" cy="242" r="10" class="svg-tree" />
-        <text x="200" y="210" text-anchor="middle" class="courtyard-title">Central</text>
-        <text x="200" y="228" text-anchor="middle" class="courtyard-title">Courtyard</text>
-        <rect x="18" y="302" width="364" height="104" rx="6" class="svg-hall ${activeRooms === "F03" ? "hall-target" : ""}" />
-        <rect x="160" y="306" width="80" height="16" rx="4" class="hall-pill" />
-        <text x="200" y="317" text-anchor="middle" class="hall-label">F03 (Exam Hall)</text>
-        ${renderMiniBenches(136, 326)}
-      `;
-
-    const leftRoom = isGround ? "G01" : "F01";
-    const rightRoom = isGround ? "G02" : "F02";
-
     return `
       <div class="floor-map-card">
         <div class="floor-map-header">${title}</div>
-        <svg viewBox="0 0 400 420" class="building-svg" role="img" aria-label="${title} route map">
-          <rect x="8" y="8" width="384" height="404" rx="10" class="svg-corridor" />
-
-          <!-- Left North Hall (G01 / F01) -->
-          <rect x="16" y="16" width="150" height="104" rx="6" class="svg-hall ${activeRooms === leftRoom ? "hall-target" : ""}" />
-          <rect x="52" y="20" width="78" height="16" rx="4" class="hall-pill" />
-          <text x="91" y="31" text-anchor="middle" class="hall-label">${leftRoom} (Exam Hall)</text>
-          ${renderMiniBenches(42, 42)}
-
-          <!-- Central Staircase -->
-          <rect x="172" y="16" width="56" height="104" rx="4" class="svg-stairs" />
-          <line x1="176" y1="30" x2="224" y2="30" class="stair-step" />
-          <line x1="176" y1="42" x2="224" y2="42" class="stair-step" />
-          <line x1="176" y1="54" x2="224" y2="54" class="stair-step" />
-          <line x1="176" y1="66" x2="224" y2="66" class="stair-step" />
-          <rect x="175" y="76" width="50" height="36" rx="4" class="stair-box" />
-          <text x="200" y="92" text-anchor="middle" class="stair-text">Central</text>
-          <text x="200" y="104" text-anchor="middle" class="stair-text">Staircase</text>
-
-          <!-- Right North Hall (G02 / F02) -->
-          <rect x="234" y="16" width="150" height="104" rx="6" class="svg-hall ${activeRooms === rightRoom ? "hall-target" : ""}" />
-          <rect x="270" y="20" width="78" height="16" rx="4" class="hall-pill" />
-          <text x="309" y="31" text-anchor="middle" class="hall-label">${rightRoom} (Exam Hall)</text>
-          ${renderMiniBenches(254, 42)}
-
-          ${courtyardSvg}
+        <svg viewBox="0 0 734 994" class="building-svg plan-svg" role="img" aria-label="${title} floor plan with route">
+          <image href="${planImage}" x="0" y="0" width="734" height="994" preserveAspectRatio="none" />
+          ${hallSvg}
           ${graphSvg}
           ${routeSvg}
         </svg>
@@ -160,9 +136,14 @@
         : "";
     }
 
-    const showGraph = Boolean(document.getElementById("show-graph-toggle")?.checked);
+    const showGraph = Boolean(
+      document.getElementById("show-graph-toggle")?.checked,
+    );
     const stepsList = (route.steps || [])
-      .map((step, i) => `<li><span class="step-num">${i + 1}</span><span>${escapeHtml(step)}</span></li>`)
+      .map(
+        (step, i) =>
+          `<li><span class="step-num">${i + 1}</span><span>${escapeHtml(step)}</span></li>`,
+      )
       .join("");
 
     return `
@@ -289,9 +270,8 @@
               ${hasSeat ? "Seat Assigned" : "Pending Allocation"}
             </span>
           </div>
-          ${
-            hasSeat
-              ? `
+          ${hasSeat
+          ? `
                 <div class="seat-highlight">
                   <div class="seat-metric">
                     <span>Building</span>
@@ -313,8 +293,8 @@
                 ${renderRouteSection(item)}
                 ${renderSeatGrid(item, student.roll_number)}
               `
-              : `<p class="muted">Seats have not been generated yet for this exam session. Please check back later.</p>`
-          }
+          : `<p class="muted">Seats have not been generated yet for this exam session. Please check back later.</p>`
+        }
         </article>
       `;
     });
@@ -382,7 +362,8 @@
 
     if (graphToggle) {
       graphToggle.addEventListener("change", () => {
-        if (lastLookupPayload) renderLookupResults(lastLookupPayload, resultsBox);
+        if (lastLookupPayload)
+          renderLookupResults(lastLookupPayload, resultsBox);
       });
     }
 

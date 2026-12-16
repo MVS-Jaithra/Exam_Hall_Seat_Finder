@@ -650,6 +650,7 @@ th {
 }
 
 @media (max-width: 960px) {
+
   .lookup-form,
   .lookup-form-extended,
   .grid-two,
@@ -994,9 +995,11 @@ th {
   body {
     background: #fff;
   }
+
   .no-print {
     display: none !important;
   }
+
   .printable-sheet {
     box-shadow: none;
     border: none;
