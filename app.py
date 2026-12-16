@@ -63,7 +63,7 @@ def create_app(db_path: Path | None = None, seed_demo: bool = True) -> Flask:
     def index() -> str:
         conn = db()
         exams = conn.execute(
-            "SELECT * FROM exams ORDER BY exam_date, time_slot, subject_code"
+            "SELECT * FROM exams ORDER BY exam_date, (CASE WHEN time_slot LIKE '%PM%' AND time_slot NOT LIKE '12:%' THEN 1 ELSE 0 END), time_slot, subject_code"
         ).fetchall()
         sample_rolls = ["4UB24CS001", "4UB24CS038", "4UB24CS065", "4UB24CS130"]
         return render_template(
@@ -124,7 +124,7 @@ def create_app(db_path: Path | None = None, seed_demo: bool = True) -> Flask:
             except ValueError:
                 return jsonify({"error": "Invalid exam filter."}), 400
 
-        query += " ORDER BY e.exam_date, e.time_slot, e.subject_code"
+        query += " ORDER BY e.exam_date, (CASE WHEN e.time_slot LIKE '%PM%' AND e.time_slot NOT LIKE '12:%' THEN 1 ELSE 0 END), e.time_slot, e.subject_code"
         exam_rows = conn.execute(query, params).fetchall()
 
         results = []
@@ -209,7 +209,7 @@ def create_app(db_path: Path | None = None, seed_demo: bool = True) -> Flask:
             LEFT JOIN registrations reg ON reg.exam_id = e.id
             LEFT JOIN allocations a ON a.exam_id = e.id
             GROUP BY e.id
-            ORDER BY e.exam_date, e.time_slot, e.subject_code
+            ORDER BY e.exam_date, (CASE WHEN e.time_slot LIKE '%PM%' AND e.time_slot NOT LIKE '12:%' THEN 1 ELSE 0 END), e.time_slot, e.subject_code
             """
         ).fetchall()
 

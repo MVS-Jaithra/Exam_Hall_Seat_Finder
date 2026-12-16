@@ -34,6 +34,44 @@ class ExamHallSeatFinderTests(unittest.TestCase):
         )
         self.assertEqual(resp.status_code, 302)
 
+    def test_three_added_subjects_have_hall_and_seat_for_every_student(self) -> None:
+        conn = get_connection(self.db_path)
+        try:
+            for code in ("BCS515B", "BRMK557", "BCS508"):
+                row = conn.execute(
+                    """
+                    SELECT COUNT(a.id) AS allocated, COUNT(DISTINCT a.room_id) AS halls
+                    FROM exams e JOIN allocations a ON a.exam_id = e.id
+                    WHERE e.subject_code = ?
+                    """,
+                    (code,),
+                ).fetchone()
+                self.assertEqual(row["allocated"], 130, code)
+                self.assertEqual(row["halls"], 5, code)
+        finally:
+            conn.close()
+
+        resp = self.client.get("/api/lookup?roll_number=4UB24CS065")
+        codes = {item["subject_code"] for item in resp.get_json()["allocations"]}
+        self.assertTrue({"BCS515B", "BRMK557", "BCS508"} <= codes)
+
+    def test_added_subjects_reach_existing_database(self) -> None:
+        conn = get_connection(self.db_path)
+        try:
+            conn.execute("DELETE FROM exams WHERE subject_code IN ('BCS515B', 'BRMK557', 'BCS508')")
+            conn.commit()
+        finally:
+            conn.close()
+        init_db(self.db_path, seed_demo=True)
+        conn = get_connection(self.db_path)
+        try:
+            total = conn.execute("SELECT COUNT(*) FROM exams").fetchone()[0]
+            allocated = conn.execute("SELECT COUNT(*) FROM allocations").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(total, 6)
+        self.assertEqual(allocated, 6 * 130)
+
     def test_all_130_usns_seeded_and_allocated(self) -> None:
         conn = get_connection(self.db_path)
         try:

@@ -19,34 +19,35 @@ class NavNode:
     y: float
 
 
+# Coordinates are pixels on the floor plan images (static/img/*.jpg, 734 x 994).
 NODES: dict[str, NavNode] = {
     # Ground Floor (floor = 0)
-    "MAIN_ENTRANCE": NavNode("MAIN_ENTRANCE", "Main Entrance", 0, 200, 402),
-    "GF_SOUTH_MID": NavNode("GF_SOUTH_MID", "Ground Floor South Corridor", 0, 200, 356),
-    "GF_SOUTH_WEST": NavNode("GF_SOUTH_WEST", "Ground Floor South-West Corner", 0, 42, 356),
-    "GF_SOUTH_EAST": NavNode("GF_SOUTH_EAST", "Ground Floor South-East Corner", 0, 358, 356),
-    "GF_WEST_MID": NavNode("GF_WEST_MID", "Ground Floor West Corridor", 0, 42, 240),
-    "GF_EAST_MID": NavNode("GF_EAST_MID", "Ground Floor East Corridor", 0, 358, 240),
-    "GF_NORTH_WEST": NavNode("GF_NORTH_WEST", "Ground Floor North-West Corridor", 0, 42, 132),
-    "GF_NORTH_EAST": NavNode("GF_NORTH_EAST", "Ground Floor North-East Corridor", 0, 358, 132),
-    "G01_DOOR": NavNode("G01_DOOR", "G01 Exam Hall Entrance", 0, 102, 132),
-    "GF_STAIR_BASE": NavNode("GF_STAIR_BASE", "Central Staircase (Ground Floor)", 0, 200, 132),
-    "G02_DOOR": NavNode("G02_DOOR", "G02 Exam Hall Entrance", 0, 298, 132),
+    "MAIN_ENTRANCE": NavNode("MAIN_ENTRANCE", "Main Entrance", 0, 368, 945),
+    "GF_SOUTH_MID": NavNode("GF_SOUTH_MID", "Ground Floor South Corridor", 0, 368, 885),
+    "GF_SOUTH_WEST": NavNode("GF_SOUTH_WEST", "Ground Floor South-West Corner", 0, 50, 885),
+    "GF_SOUTH_EAST": NavNode("GF_SOUTH_EAST", "Ground Floor South-East Corner", 0, 682, 885),
+    "GF_WEST_MID": NavNode("GF_WEST_MID", "Ground Floor West Corridor", 0, 50, 610),
+    "GF_EAST_MID": NavNode("GF_EAST_MID", "Ground Floor East Corridor", 0, 682, 610),
+    "GF_NORTH_WEST": NavNode("GF_NORTH_WEST", "Ground Floor North-West Corridor", 0, 50, 337),
+    "GF_NORTH_EAST": NavNode("GF_NORTH_EAST", "Ground Floor North-East Corridor", 0, 682, 337),
+    "G01_DOOR": NavNode("G01_DOOR", "G01 Exam Hall Entrance", 0, 163, 337),
+    "GF_STAIR_BASE": NavNode("GF_STAIR_BASE", "Central Staircase (Ground Floor)", 0, 368, 337),
+    "G02_DOOR": NavNode("G02_DOOR", "G02 Exam Hall Entrance", 0, 578, 337),
     # First Floor (floor = 1)
-    "FF_STAIR_TOP": NavNode("FF_STAIR_TOP", "Central Staircase Landing (First Floor)", 1, 200, 132),
-    "F01_DOOR": NavNode("F01_DOOR", "F01 Exam Hall Entrance", 1, 102, 132),
-    "F02_DOOR": NavNode("F02_DOOR", "F02 Exam Hall Entrance", 1, 298, 132),
-    "FF_NORTH_WEST": NavNode("FF_NORTH_WEST", "First Floor North-West Corridor", 1, 42, 132),
-    "FF_NORTH_EAST": NavNode("FF_NORTH_EAST", "First Floor North-East Corridor", 1, 358, 132),
-    "FF_WEST_MID": NavNode("FF_WEST_MID", "First Floor West Corridor", 1, 42, 212),
-    "FF_EAST_MID": NavNode("FF_EAST_MID", "First Floor East Corridor", 1, 358, 212),
-    "FF_SOUTH_WEST": NavNode("FF_SOUTH_WEST", "First Floor South-West Corridor", 1, 42, 286),
-    "FF_SOUTH_EAST": NavNode("FF_SOUTH_EAST", "First Floor South-East Corridor", 1, 358, 286),
-    "F03_DOOR": NavNode("F03_DOOR", "F03 Exam Hall Entrance", 1, 200, 286),
+    "FF_STAIR_TOP": NavNode("FF_STAIR_TOP", "Central Staircase Landing (First Floor)", 1, 368, 337),
+    "F01_DOOR": NavNode("F01_DOOR", "F01 Exam Hall Entrance", 1, 163, 337),
+    "F02_DOOR": NavNode("F02_DOOR", "F02 Exam Hall Entrance", 1, 578, 337),
+    "FF_NORTH_WEST": NavNode("FF_NORTH_WEST", "First Floor North-West Corridor", 1, 48, 337),
+    "FF_NORTH_EAST": NavNode("FF_NORTH_EAST", "First Floor North-East Corridor", 1, 684, 337),
+    "FF_WEST_MID": NavNode("FF_WEST_MID", "First Floor West Corridor", 1, 48, 500),
+    "FF_EAST_MID": NavNode("FF_EAST_MID", "First Floor East Corridor", 1, 684, 500),
+    "FF_SOUTH_WEST": NavNode("FF_SOUTH_WEST", "First Floor South-West Corridor", 1, 48, 662),
+    "FF_SOUTH_EAST": NavNode("FF_SOUTH_EAST", "First Floor South-East Corridor", 1, 684, 662),
+    "F03_DOOR": NavNode("F03_DOOR", "F03 Exam Hall Entrance", 1, 368, 662),
 }
 
 # Undirected edges: (node_a, node_b, distance_meters, closure_tag)
-# Scale is roughly 12 SVG units per meter, plus staircase vertical climb.
+# Scale is roughly 25 image pixels per meter, plus staircase vertical climb.
 BASE_EDGES: list[tuple[str, str, float, str | None]] = [
     ("MAIN_ENTRANCE", "GF_SOUTH_MID", 4.0, None),
     ("GF_SOUTH_MID", "GF_SOUTH_WEST", 13.0, None),
@@ -107,23 +108,25 @@ def _seat_coordinates(
 ) -> tuple[int, float, float]:
     """Compute SVG coordinates of a bench/seat inside G01, G02, F01, F02, or F03."""
     row_clamped = max(1, min(row_num, total_rows))
-    pos_offset = -10.0 if bench_pos == 1 else 10.0
+    # Each bench is ~66 px wide; seat A is its left half, seat B its right half.
+    pos_offset = -16.0 if bench_pos == 1 else 16.0
+    row_step = 31.0
 
     if room_number in ("G01", "F01"):
         floor = 0 if room_number == "G01" else 1
-        col_x = 58.0 if col_num == 1 else 130.0
-        row_y = 104.0 - ((row_clamped - 1) * 12.5)
+        col_x = 90.0 if col_num == 1 else 217.0
+        row_y = 283.0 - ((row_clamped - 1) * row_step)  # Row 1 is nearest the door.
         return floor, col_x + pos_offset, row_y
 
     if room_number in ("G02", "F02"):
         floor = 0 if room_number == "G02" else 1
-        col_x = 270.0 if col_num == 1 else 342.0
-        row_y = 104.0 - ((row_clamped - 1) * 12.5)
+        col_x = 517.0 if col_num == 1 else 645.0
+        row_y = 283.0 - ((row_clamped - 1) * row_step)
         return floor, col_x + pos_offset, row_y
 
-    # F03 (First Floor bottom center hall)
-    col_x = 152.0 if col_num == 1 else 248.0
-    row_y = 315.0 + ((row_clamped - 1) * 12.5)
+    # F03 (First Floor south hall); its door is on the north wall.
+    col_x = 231.0 if col_num == 1 else 501.0
+    row_y = 732.0 + ((row_clamped - 1) * row_step)
     return 1, col_x + pos_offset, row_y
 
 
@@ -278,7 +281,7 @@ def find_route(
         room_number, row_num, col_num, bench_pos, total_rows=total_rows
     )
     door_node = NODES[target_door]
-    inside_distance = round(math.hypot(seat_x - door_node.x, seat_y - door_node.y) / 14.0, 1)
+    inside_distance = round(math.hypot(seat_x - door_node.x, seat_y - door_node.y) / 25.0, 1)
     total_distance = round(distances[target_door] + max(1.5, inside_distance), 1)
     est_minutes = round(max(0.1, total_distance / 55.0), 1)
 
@@ -292,6 +295,17 @@ def find_route(
         }
         for nid in node_path
     ]
+    # Step through the doorway before walking to the bench, so the route never cuts a wall.
+    inside_y = door_node.y + 28.0 if room_number == "F03" else door_node.y - 40.0
+    path_points.append(
+        {
+            "node_id": f"{room_number}_INSIDE_DOOR",
+            "label": f"Inside {room_number}",
+            "floor": door_node.floor,
+            "x": door_node.x,
+            "y": inside_y,
+        }
+    )
     path_points.append(
         {
             "node_id": f"SEAT_{seat_label}",
